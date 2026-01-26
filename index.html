@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV信号数据可视化编辑器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>CSV信号数据可视化编辑器</h1>
+            <p>上传CSV文件，可视化编辑信号强度数据</p>
+        </header>
+
+        <main>
+            <!-- 文件上传区域 -->
+            <section class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="csvFile" accept=".csv" hidden>
+                    <div class="upload-content">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <p>点击或拖拽CSV文件到此处</p>
+                        <p class="file-hint">支持格式：.csv (第一列为Hz，后两列为信号强度)</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 图表显示区域 -->
+            <section class="chart-section" id="chartSection" style="display: none;">
+                <div class="chart-container">
+                    <canvas id="signalChart"></canvas>
+                </div>
+                <div class="chart-info-row">
+                    <span id="dataInfo">(-, -, -)</span>
+                    <span id="messageArea"></span>
+                </div>
+                <div class="chart-button-row">
+                    <div class="file-info" id="fileInfo" style="display: none;">
+                        <button id="clearFile" class="btn btn-secondary">清除文件</button>
+                        <span id="fileName"></span>
+                    </div>
+                    <div class="button-group">
+                        <button id="resetData" class="btn btn-secondary">恢复数据</button>
+                        <button id="exportData" class="btn btn-primary">导出数据</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 操作说明 -->
+            <section class="help-section">
+                <h3>操作说明</h3>
+                <ul>
+                    <li><strong>上传文件：</strong>点击上传区域选择CSV文件或直接拖拽文件到上传区域</li>
+                    <li><strong>查看图表：</strong>文件上传成功后自动显示双曲线图</li>
+                    <li><strong>编辑数据：</strong>鼠标悬停在数据点上，拖拽上下移动来修改信号强度值</li>
+                    <li><strong>导出数据：</strong>点击"导出数据"按钮下载修改后的数据文件</li>
+                    <li><strong>恢复数据：</strong>点击"恢复数据"按钮恢复到原始数据状态</li>
+                </ul>
+            </section>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 CSV信号数据可视化编辑器</p>
+        </footer>
+    </div>
+
+    <!-- 第三方库 -->
+    <script src="libs/chart.min.js"></script>
+    <script src="libs/papaparse.min.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>

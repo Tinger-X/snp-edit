@@ -1,5 +1,5 @@
-// CSV信号数据可视化编辑器
-class CSVSignalEditor {
+// S2P信号数据可视化编辑器
+class S2PSignalEditor {
     constructor() {
         this.originalData = null;
         this.currentData = null;
@@ -16,7 +16,7 @@ class CSVSignalEditor {
     // 初始化DOM元素
     initializeElements() {
         this.elements = {
-            csvFile: document.getElementById('csvFile'),
+            s2pFile: document.getElementById('s2pFile'),
             uploadArea: document.getElementById('uploadArea'),
             fileInfo: document.getElementById('fileInfo'),
             fileName: document.getElementById('fileName'),
@@ -33,8 +33,8 @@ class CSVSignalEditor {
     // 绑定事件监听器
     bindEvents() {
         // 文件上传相关事件
-        this.elements.uploadArea.addEventListener('click', () => this.elements.csvFile.click());
-        this.elements.csvFile.addEventListener('change', (e) => this.handleFileSelect(e));
+        this.elements.uploadArea.addEventListener('click', () => this.elements.s2pFile.click());
+        this.elements.s2pFile.addEventListener('change', (e) => this.handleFileSelect(e));
         this.elements.clearFile.addEventListener('click', () => this.clearFile());
         
         // 拖拽上传事件
@@ -80,56 +80,97 @@ class CSVSignalEditor {
 
     // 处理文件
     processFile(file) {
-        if (!file.name.toLowerCase().endsWith('.csv')) {
-            this.showError('请选择CSV格式的文件');
+        if (!file.name.toLowerCase().endsWith('.s2p')) {
+            this.showError('请选择S2P格式的文件');
             return;
         }
 
         this.elements.fileName.textContent = file.name;
         this.elements.fileInfo.style.display = 'flex';
 
-        // 使用Papa Parse解析CSV文件
-        Papa.parse(file, {
-            header: false,
-            skipEmptyLines: true,
-            complete: (results) => this.handleCSVData(results.data),
-            error: (error) => this.showError('CSV文件解析失败: ' + error.message)
-        });
+        // 读取文件内容
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            this.handleS2PData(e.target.result);
+        };
+        reader.onerror = () => {
+            this.showError('文件读取失败');
+        };
+        reader.readAsText(file);
     }
 
-    // 处理CSV数据
-    handleCSVData(data) {
+    // 计算dB值：20*log10(abs(real*exp(img*pi/180*i)))
+    calculateDB(real, img) {
+        const angleRad = img * Math.PI / 180;
+        const cosB = Math.cos(angleRad);
+        const sinB = Math.sin(angleRad);
+        const realPart = real * cosB;
+        const imagPart = real * sinB;
+        const magnitude = Math.sqrt(realPart * realPart + imagPart * imagPart);
+        return 20 * Math.log10(magnitude);
+    }
+
+    // 处理S2P数据
+    handleS2PData(content) {
         try {
-            if (data.length < 2) {
-                this.showError('CSV文件数据不足，至少需要包含表头和一行数据');
+            const lines = content.split('\n').filter(line => line.trim() !== '');
+            
+            if (lines.length === 0) {
+                this.showError('文件为空');
                 return;
             }
 
-            // 跳过第一行表头，处理数据行
-            const dataRows = data.slice(1);
+            // 分离头部信息和数据行
+            const headerLines = [];
+            const dataLines = [];
+            
+            for (const line of lines) {
+                if (line.startsWith('!') || line.startsWith('#')) {
+                    headerLines.push(line);
+                } else {
+                    dataLines.push(line);
+                }
+            }
+
+            if (dataLines.length === 0) {
+                this.showError('未找到数据行');
+                return;
+            }
+
+            // 使用正则表达式解析数据行
+            // 格式: hz, s11r, s11i, s12r, s12i, s21r, s21i, s22r, s22i
+            const dataRegex = /^(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)\s+(-?\d+\.?\d*(?:[eE][+-]?\d+)?)$/;
+            
             const hzValues = [];
-            const signal1Values = [];
-            const signal2Values = [];
+            const s11dBValues = [];
+            const s12dBValues = [];
+            const s21dBValues = [];
+            const s22dBValues = [];
 
-            dataRows.forEach((row, index) => {
-                if (row.length < 3) {
-                    this.showError(`第${index + 2}行数据不足，需要至少3列`);
-                    return;
+            for (let i = 0; i < dataLines.length; i++) {
+                const match = dataLines[i].trim().match(dataRegex);
+                
+                if (!match) {
+                    console.warn(`第${i + 1}行数据格式不正确，已跳过: ${dataLines[i]}`);
+                    continue;
                 }
 
-                const hz = parseFloat(row[0]);
-                const signal1 = parseFloat(row[1]);
-                const signal2 = parseFloat(row[2]);
-
-                if (isNaN(hz) || isNaN(signal1) || isNaN(signal2)) {
-                    this.showError(`第${index + 2}行数据格式错误，请确保所有列都是数字`);
-                    return;
-                }
+                const hz = parseFloat(match[1]);
+                const s11r = parseFloat(match[2]);
+                const s11i = parseFloat(match[3]);
+                const s12r = parseFloat(match[4]);
+                const s12i = parseFloat(match[5]);
+                const s21r = parseFloat(match[6]);
+                const s21i = parseFloat(match[7]);
+                const s22r = parseFloat(match[8]);
+                const s22i = parseFloat(match[9]);
 
                 hzValues.push(hz);
-                signal1Values.push(signal1);
-                signal2Values.push(signal2);
-            });
+                s11dBValues.push(this.calculateDB(s11r, s11i));
+                s12dBValues.push(this.calculateDB(s12r, s12i));
+                s21dBValues.push(this.calculateDB(s21r, s21i));
+                s22dBValues.push(this.calculateDB(s22r, s22i));
+            }
 
             if (hzValues.length === 0) {
                 this.showError('没有有效的数据行');
@@ -138,10 +179,12 @@ class CSVSignalEditor {
 
             // 保存原始数据和当前数据
             this.originalData = {
-                headers: data[0],
+                headers: headerLines,
                 hz: hzValues,
-                signal1: signal1Values,
-                signal2: signal2Values
+                s11: [...s11dBValues],
+                s12: [...s12dBValues],
+                s21: [...s21dBValues],
+                s22: [...s22dBValues]
             };
 
             this.currentData = JSON.parse(JSON.stringify(this.originalData));
@@ -173,8 +216,8 @@ class CSVSignalEditor {
                 labels: this.currentData.hz,
                 datasets: [
                     {
-                        label: this.currentData.headers[1] || '信号强度1',
-                        data: this.currentData.signal1,
+                        label: 'S11',
+                        data: this.currentData.s11,
                         borderColor: 'rgb(102, 126, 234)',
                         backgroundColor: 'rgba(102, 126, 234, 0.1)',
                         borderWidth: 2,
@@ -187,8 +230,8 @@ class CSVSignalEditor {
                         pointBorderWidth: 2
                     },
                     {
-                        label: this.currentData.headers[2] || '信号强度2',
-                        data: this.currentData.signal2,
+                        label: 'S12',
+                        data: this.currentData.s12,
                         borderColor: 'rgb(118, 75, 162)',
                         backgroundColor: 'rgba(118, 75, 162, 0.1)',
                         borderWidth: 2,
@@ -197,6 +240,34 @@ class CSVSignalEditor {
                         pointRadius: 4,
                         pointHoverRadius: 6,
                         pointBackgroundColor: 'rgb(118, 75, 162)',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2
+                    },
+                    {
+                        label: 'S21',
+                        data: this.currentData.s21,
+                        borderColor: 'rgb(237, 100, 166)',
+                        backgroundColor: 'rgba(237, 100, 166, 0.1)',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.1,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: 'rgb(237, 100, 166)',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2
+                    },
+                    {
+                        label: 'S22',
+                        data: this.currentData.s22,
+                        borderColor: 'rgb(35, 155, 86)',
+                        backgroundColor: 'rgba(35, 155, 86, 0.1)',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.1,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: 'rgb(35, 155, 86)',
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2
                     }
@@ -208,7 +279,7 @@ class CSVSignalEditor {
                 plugins: {
                     title: {
                         display: true,
-                        text: '信号强度曲线',
+                        text: 'S参数dB曲线',
                         font: {
                             size: 16,
                             weight: 'bold'
@@ -237,7 +308,7 @@ class CSVSignalEditor {
                         display: true,
                         title: {
                             display: true,
-                            text: '信号强度 (dB)'
+                            text: 'dB'
                         },
                         grid: {
                             color: 'rgba(0, 0, 0, 0.1)'
@@ -303,11 +374,9 @@ class CSVSignalEditor {
             dataset.data[this.draggedPointIndex] = dataY;
             
             // 更新当前数据
-            if (this.draggedDatasetIndex === 0) {
-                this.currentData.signal1[this.draggedPointIndex] = dataY;
-            } else {
-                this.currentData.signal2[this.draggedPointIndex] = dataY;
-            }
+            const sparamKeys = ['s11', 's12', 's21', 's22'];
+            const sparamKey = sparamKeys[this.draggedDatasetIndex];
+            this.currentData[sparamKey][this.draggedPointIndex] = dataY;
             
             // 更新最近编辑的数据点信息
             this.lastEditedPoint = {
@@ -316,7 +385,7 @@ class CSVSignalEditor {
                 y: dataY
             };
             
-            this.chart.update('none'); // 无动画更新
+            this.chart.update('none');
             this.updateDataInfo();
         }
     }
@@ -344,7 +413,7 @@ class CSVSignalEditor {
     updateDataInfo() {
         if (this.lastEditedPoint) {
             const { label, x, y } = this.lastEditedPoint;
-            this.elements.dataInfo.textContent = `(${label}, ${x}, ${y.toFixed(2)})`;
+            this.elements.dataInfo.textContent = `(${label}, ${x}, ${y.toFixed(4)})`;
         } else if (this.currentData) {
             this.elements.dataInfo.textContent = '(-, -, -)';
         }
@@ -358,13 +427,16 @@ class CSVSignalEditor {
         }
 
         try {
-            let csvContent = this.currentData.headers.join(',') + '\n';
+            // CSV格式：hz, s11, s12, s21, s22
+            let csvContent = 'hz,s11,s12,s21,s22\n';
             
             for (let i = 0; i < this.currentData.hz.length; i++) {
                 const row = [
                     this.currentData.hz[i],
-                    this.currentData.signal1[i],
-                    this.currentData.signal2[i]
+                    this.currentData.s11[i].toFixed(6),
+                    this.currentData.s12[i].toFixed(6),
+                    this.currentData.s21[i].toFixed(6),
+                    this.currentData.s22[i].toFixed(6)
                 ].join(',');
                 csvContent += row + '\n';
             }
@@ -374,7 +446,7 @@ class CSVSignalEditor {
             const url = URL.createObjectURL(blob);
             
             link.setAttribute('href', url);
-            link.setAttribute('download', 'edited_signals.csv');
+            link.setAttribute('download', 'edited_data.csv');
             link.style.visibility = 'hidden';
             
             document.body.appendChild(link);
@@ -397,11 +469,10 @@ class CSVSignalEditor {
         this.currentData = JSON.parse(JSON.stringify(this.originalData));
         
         if (this.chart) {
-            this.chart.data.labels = this.currentData.hz;
-            this.chart.data.datasets[0].data = this.currentData.signal1;
-            this.chart.data.datasets[0].label = this.currentData.headers[1] || '信号强度1';
-            this.chart.data.datasets[1].data = this.currentData.signal2;
-            this.chart.data.datasets[1].label = this.currentData.headers[2] || '信号强度2';
+            this.chart.data.datasets[0].data = this.currentData.s11;
+            this.chart.data.datasets[1].data = this.currentData.s12;
+            this.chart.data.datasets[2].data = this.currentData.s21;
+            this.chart.data.datasets[3].data = this.currentData.s22;
             this.chart.update();
         }
         
@@ -409,11 +480,9 @@ class CSVSignalEditor {
         this.showSuccess('数据已恢复为原始状态');
     }
 
-
-
     // 清除文件
     clearFile() {
-        this.elements.csvFile.value = '';
+        this.elements.s2pFile.value = '';
         this.elements.fileInfo.style.display = 'none';
         this.elements.chartSection.style.display = 'none';
         
@@ -454,5 +523,5 @@ class CSVSignalEditor {
 
 // 页面加载完成后初始化应用
 document.addEventListener('DOMContentLoaded', () => {
-    new CSVSignalEditor();
+    new S2PSignalEditor();
 });

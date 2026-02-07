@@ -4,30 +4,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CSV信号数据可视化编辑器</title>
+    <title>S2P信号数据可视化编辑器</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
     <div class="container">
         <header>
-            <h1>CSV信号数据可视化编辑器</h1>
-            <p>上传CSV文件，可视化编辑信号强度数据</p>
+            <h1>S2P信号数据可视化编辑器</h1>
+            <p>上传S2P文件，可视化编辑S参数数据</p>
         </header>
 
         <main>
             <!-- 文件上传区域 -->
             <section class="upload-section">
                 <div class="upload-area" id="uploadArea">
-                    <input type="file" id="csvFile" accept=".csv" hidden>
+                    <input type="file" id="s2pFile" accept=".s2p" hidden>
                     <div class="upload-content">
                         <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
-                        <p>点击或拖拽CSV文件到此处</p>
-                        <p class="file-hint">支持格式：.csv (第一列为Hz，后两列为信号强度)</p>
+                        <p>点击或拖拽S2P文件到此处</p>
+                        <p class="file-hint">支持格式：.s2p (9列数据：hz, s11r, s11i, s12r, s12i, s21r, s21i, s22r, s22i)</p>
                     </div>
                 </div>
             </section>
@@ -37,6 +37,7 @@
                 <div class="chart-container">
                     <canvas id="signalChart"></canvas>
                 </div>
+                
                 <div class="chart-info-row">
                     <span id="dataInfo">(-, -, -)</span>
                     <span id="messageArea"></span>
@@ -57,23 +58,21 @@
             <section class="help-section">
                 <h3>操作说明</h3>
                 <ul>
-                    <li><strong>上传文件：</strong>点击上传区域选择CSV文件或直接拖拽文件到上传区域</li>
-                    <li><strong>查看图表：</strong>文件上传成功后自动显示双曲线图</li>
-                    <li><strong>编辑数据：</strong>鼠标悬停在数据点上，拖拽上下移动来修改信号强度值</li>
-                    <li><strong>导出数据：</strong>点击"导出数据"按钮下载修改后的数据文件</li>
+                    <li><strong>上传文件：</strong>点击上传区域选择S2P文件或直接拖拽文件到上传区域</li>
+                    <li><strong>查看图表：</strong>文件上传成功后自动显示4条S参数dB曲线（S11/S12/S21/S22）</li>
+                    <li><strong>编辑数据：</strong>鼠标悬停在数据点上，拖拽上下移动来修改dB值</li>
+                    <li><strong>导出数据：</strong>点击"导出数据"按钮下载修改后的CSV文件（5列：hz, s11, s12, s21, s22）</li>
                     <li><strong>恢复数据：</strong>点击"恢复数据"按钮恢复到原始数据状态</li>
                 </ul>
             </section>
         </main>
 
         <footer>
-            <p>&copy; 2025 CSV信号数据可视化编辑器</p>
+            <p>&copy; 2025 S2P信号数据可视化编辑器</p>
         </footer>
     </div>
 
-    <!-- 第三方库 -->
-    <script src="libs/chart.min.js"></script>
-    <script src="libs/papaparse.min.js"></script>
+    <script src="chart.min.js"></script>
     <script src="script.js"></script>
 </body>
 
